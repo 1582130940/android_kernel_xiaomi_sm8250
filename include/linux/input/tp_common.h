@@ -15,3 +15,9 @@ int tp_common_set_double_tap_ops(struct tp_common_ops *ops);
 int tp_common_set_fod_status_ops(struct tp_common_ops *ops);
 int tp_common_set_pen_ops(struct tp_common_ops *ops);
 int tp_common_set_reversed_keys_ops(struct tp_common_ops *ops);
+
+void tp_common_remove_capacitive_keys(void);
+void tp_common_remove_double_tap(void);
+void tp_common_remove_fod_status(void);
+void tp_common_remove_pen(void);
+void tp_common_remove_reversed_keys(void);
