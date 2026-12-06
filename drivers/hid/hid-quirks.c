@@ -760,6 +760,9 @@ static const struct hid_device_id hid_have_special_driver[] = {
 	{ HID_USB_DEVICE(USB_VENDOR_ID_QVR32A, USB_DEVICE_ID_QVR32A) },
 	{ HID_USB_DEVICE(USB_VENDOR_ID_NREAL, USB_DEVICE_ID_NREAL) },
 #endif
+#if IS_ENABLED(CONFIG_INPUT_XIAOMI_KEYBOARD)
+	{ HID_USB_DEVICE(USB_VENDOR_ID_NANO_IC, 0x3FFC) },
+#endif
 	{ }
 };
 

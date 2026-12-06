@@ -132,3 +132,4 @@ obj-$(CONFIG_I2C_HID)		+= i2c-hid/
 obj-$(CONFIG_INTEL_ISH_HID)	+= intel-ish-hid/
 
 obj-$(CONFIG_HID_QVR)		+= hid-qvr.o hid-trace.o
+obj-$(CONFIG_INPUT_XIAOMI_KEYBOARD)	+= hid-xiaomi.o
