@@ -11,6 +11,7 @@
 #include <linux/slab.h>
 #include <linux/device.h>
 #include <linux/notifier.h>
+#include <linux/input/usbkbd-xiaomi.h>
 #include <drm/drm_notifier_mi.h>
 #include "xiaomi_keyboard.h"
 
@@ -100,6 +101,91 @@ out:
 DEVICE_ATTR(xiaomi_keyboard_conn_status, (S_IRUGO | S_IWUSR | S_IWGRP),
 	    xiaomi_keyboard_conn_status_show,
 	    xiaomi_keyboard_conn_status_store);
+
+static ssize_t xiaomi_keyboard_connected_show(struct device *dev,
+					      struct device_attribute *attr,
+					      char *buf)
+{
+	if (!mdata)
+		return -EINVAL;
+
+	return scnprintf(buf, PAGE_SIZE, "%d", mdata->connected);
+}
+
+static ssize_t xiaomi_keyboard_connected_store(struct device *dev,
+					       struct device_attribute *attr,
+					       const char *buf, size_t count)
+{
+	int rc, val;
+
+	rc = kstrtoint(buf, 10, &val);
+	if (rc)
+		return -EINVAL;
+
+	if (!mdata)
+		return -EINVAL;
+
+	mdata->connected = !!val;
+
+	sysfs_notify(&mdata->pdev->dev.kobj, NULL, "xiaomi_keyboard_connected");
+
+	// Notify the input driver
+	xiaomi_keyboard_connection_change(
+		!!(mdata->connected && mdata->user_enabled));
+
+	return count;
+}
+
+DEVICE_ATTR(xiaomi_keyboard_connected, (S_IRUGO | S_IWUSR | S_IWGRP),
+	    xiaomi_keyboard_connected_show, xiaomi_keyboard_connected_store);
+
+static ssize_t xiaomi_keyboard_enabled_show(struct device *dev,
+					    struct device_attribute *attr,
+					    char *buf)
+{
+	if (!mdata)
+		return -EINVAL;
+
+	return scnprintf(buf, PAGE_SIZE, "%d", mdata->user_enabled);
+}
+
+static ssize_t xiaomi_keyboard_enabled_store(struct device *dev,
+					     struct device_attribute *attr,
+					     const char *buf, size_t count)
+{
+	int rc, val;
+
+	rc = kstrtoint(buf, 10, &val);
+	if (rc)
+		return -EINVAL;
+
+	if (!mdata)
+		return -EINVAL;
+
+	mdata->user_enabled = !!val;
+
+	sysfs_notify(&mdata->pdev->dev.kobj, NULL, "xiaomi_keyboard_enabled");
+
+	// Notify the input driver
+	xiaomi_keyboard_connection_change(
+		!!(mdata->connected && mdata->user_enabled));
+
+	return count;
+}
+
+DEVICE_ATTR(xiaomi_keyboard_enabled, (S_IRUGO | S_IWUSR | S_IWGRP),
+	    xiaomi_keyboard_enabled_show, xiaomi_keyboard_enabled_store);
+
+static struct attribute *sysfs_attrs[] = {
+	&dev_attr_xiaomi_keyboard_conn_status.attr,
+	&dev_attr_xiaomi_keyboard_connected.attr,
+	&dev_attr_xiaomi_keyboard_enabled.attr,
+	NULL,
+};
+
+static const struct attribute_group xiaomi_attribute_group = {
+	.attrs = sysfs_attrs,
+};
 
 static irqreturn_t xiaomi_keyboard_irq_func(int irq, void *data)
 {
@@ -542,12 +628,13 @@ static int xiaomi_keyboard_probe(struct platform_device *pdev)
 	mdata->dev_pm_suspend = false;
 	mdata->keyboard_is_enable = false;
 	mdata->is_in_suspend = false;
+	mdata->connected = true;
+	mdata->user_enabled = true;
 
-	ret = sysfs_create_file(&mdata->pdev->dev.kobj,
-				&dev_attr_xiaomi_keyboard_conn_status.attr);
+	ret = sysfs_create_group(&mdata->pdev->dev.kobj,
+				 &xiaomi_attribute_group);
 	if (ret < 0) {
-		MI_KB_ERR(
-			"Create sysfs attribute xiaomi_keyboard_conn_status Failed\n");
+		MI_KB_ERR("Create sysfs group Failed\n");
 		goto err_pinctrl_select;
 	}
 
@@ -587,8 +674,8 @@ err_register_drm_notif_failed:
 		destroy_workqueue(mdata->event_wq);
 	}
 err_alloc_work_thread_failed:
-	sysfs_remove_file(&mdata->pdev->dev.kobj,
-			  &dev_attr_xiaomi_keyboard_conn_status.attr);
+	sysfs_remove_group(&mdata->pdev->dev.kobj,
+			   &xiaomi_attribute_group);
 err_pinctrl_select:
 	if (mdata->pinctrl) {
 		devm_pinctrl_put(mdata->pinctrl);
@@ -611,8 +698,8 @@ static int xiaomi_keyboard_remove(struct platform_device *pdev)
 	mi_drm_unregister_client(&mdata->drm_notif);
 	destroy_workqueue(mdata->event_wq);
 	xiaomi_keyboard_gpio_deconfig(mdata->pdata);
-	sysfs_remove_file(&mdata->pdev->dev.kobj,
-			  &dev_attr_xiaomi_keyboard_conn_status.attr);
+	sysfs_remove_group(&mdata->pdev->dev.kobj,
+			   &xiaomi_attribute_group);
 	xiaomi_keyboard_power_off();
 	devm_pinctrl_put(mdata->pinctrl);
 	xiaomi_keyboard_gpio_deconfig(mdata->pdata);
