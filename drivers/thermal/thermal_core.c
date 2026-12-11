@@ -1757,9 +1757,11 @@ static ssize_t sconfig_show(struct device *dev, struct device_attribute *attr,
 static ssize_t sconfig_store(struct device *dev, struct device_attribute *attr,
 			     const char *buf, size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&switch_mode, val);
 
@@ -1778,9 +1780,11 @@ static ssize_t charger_temp_store(struct device *dev,
 				  struct device_attribute *attr,
 				  const char *buf, size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&charger_mode, val);
 
@@ -1798,9 +1802,11 @@ static ssize_t balance_mode_store(struct device *dev,
 				  struct device_attribute *attr,
 				  const char *buf, size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&balance_mode, val);
 
@@ -1836,9 +1842,11 @@ static ssize_t temp_state_store(struct device *dev,
 				struct device_attribute *attr, const char *buf,
 				size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&temp_state, val);
 
@@ -1930,9 +1938,11 @@ static ssize_t board_sensor_temp_comp_store(struct device *dev,
 					    struct device_attribute *attr,
 					    const char *buf, size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&board_sensor_temp_comp_default, val);
 
@@ -1951,9 +1961,11 @@ static ssize_t modem_limit_store(struct device *dev,
 				 struct device_attribute *attr, const char *buf,
 				 size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&modem_limit, val);
 	return len;
@@ -1972,9 +1984,11 @@ static ssize_t market_download_limit_store(struct device *dev,
 					   struct device_attribute *attr,
 					   const char *buf, size_t len)
 {
-	int val = -1;
+	int ret, val = -1;
 
-	val = simple_strtol(buf, NULL, 10);
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return -EINVAL;
 
 	atomic_set(&market_download_limit, val);
 	return len;
