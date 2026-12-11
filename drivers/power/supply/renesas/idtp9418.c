@@ -25,6 +25,8 @@ static struct idtp9220_device_info *g_di;
 #define REVERSE_TEST_READY_CHECK_DELAY_MS 8000
 #define REVERSE_DPING_CHECK_DELAY_MS 10000
 #define REVERSE_CHG_CHECK_DELAY_MS 10000
+#define HALL_REVERSE_RETRY_DELAY_MS 5000
+#define HALL_REVERSE_RETRY_MAX 3
 #define BPP_QC_7W_CURRENT 700000
 #define BPP_DEFAULT_CURRENT 800000
 #define EPP_DEFAULT_SWITCH_CURRENT 1800000
@@ -258,6 +260,7 @@ struct idtp9220_device_info {
 	int reverse_iout;
 	int hall3_online;
 	int hall4_online;
+	int hall_reverse_retries;
 	unsigned long pen_val;
 	void *pen_v;
 };
@@ -4389,6 +4392,30 @@ static int idt_trx_get_ble_mac(struct idtp9220_device_info *di)
 	return rc;
 }
 
+/*
+ * Starting reverse charging can fail, e.g. at boot, retry a few times while
+ * the pen is still attached.
+ */
+static void idtp9220_hall_retry_reverse(struct idtp9220_device_info *di,
+					struct delayed_work *work)
+{
+	if (di->is_reverse_mode) {
+		di->hall_reverse_retries = 0;
+		return;
+	}
+
+	if (di->hall_reverse_retries >= HALL_REVERSE_RETRY_MAX) {
+		dev_err(di->dev, "failed to start reverse charge, giving up\n");
+		di->hall_reverse_retries = 0;
+		return;
+	}
+
+	di->hall_reverse_retries++;
+	dev_info(di->dev, "retrying to start reverse charge (%d/%d)\n",
+		 di->hall_reverse_retries, HALL_REVERSE_RETRY_MAX);
+	schedule_delayed_work(work, msecs_to_jiffies(HALL_REVERSE_RETRY_DELAY_MS));
+}
+
 static void idtp9220_hall3_irq_work(struct work_struct *work)
 {
 	struct idtp9220_device_info *di = container_of(
@@ -4400,9 +4427,11 @@ static void idtp9220_hall3_irq_work(struct work_struct *work)
 		return;
 	}
 
-	if (di->hall3_online)
+	if (di->hall3_online) {
 		idtp9220_set_reverse_enable(di, true);
-	else if (!di->hall4_online) {
+		idtp9220_hall_retry_reverse(di, &di->hall3_irq_work);
+	} else if (!di->hall4_online) {
+		di->hall_reverse_retries = 0;
 		idtp9220_set_reverse_enable(di, false);
 		di->is_reverse_mode = 0;
 		di->is_reverse_chg = 2;
@@ -4426,9 +4455,11 @@ static void idtp9220_hall4_irq_work(struct work_struct *work)
 		return;
 	}
 
-	if (di->hall4_online)
+	if (di->hall4_online) {
 		idtp9220_set_reverse_enable(di, true);
-	else if (!di->hall3_online) {
+		idtp9220_hall_retry_reverse(di, &di->hall4_irq_work);
+	} else if (!di->hall3_online) {
+		di->hall_reverse_retries = 0;
 		idtp9220_set_reverse_enable(di, false);
 		di->is_reverse_mode = 0;
 		di->is_reverse_chg = 2;
